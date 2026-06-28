@@ -26,7 +26,7 @@ RenderSettings:
   m_AmbientIntensity: 1
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 4c79c6e6e274ce94594aac7bfcc322aa, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -181,7 +181,7 @@ Camera:
     height: 1
   near clip plane: 0.001
   far clip plane: 9
-  field of view: 60
+  field of view: 12.177057
   orthographic: 0
   orthographic size: 5
   m_Depth: -1
@@ -285,12 +285,12 @@ MonoBehaviour:
   panSpeed: 10
   orbitSpeed: 10
   zoomSpeed: 10
-  smoothing: 10
-  ballCamSmoothing: 10
+  smoothing: 5
+  ballCamSmoothing: 20
   initialOrbit: {fileID: 0}
   lockTarget: {fileID: 0}
   player: {fileID: 0}
-  positionOffset: {x: 0, y: 0, z: 0}
+  positionOffset: {x: 0.26449245, y: 0, z: -0.5732074}
   isAnimating: 0
 --- !u!1 &410087039
 GameObject:
