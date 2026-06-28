@@ -263,6 +263,14 @@
         "com.unity.modules.physics": "1.0.0"
       }
     },
+    "com.unity.universal-screenspacereflection": {
+      "version": "file:../../URP-ScreenSpaceReflection",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.render-pipelines.core": "14.0.0"
+      }
+    },
     "com.unity.visualscripting": {
       "version": "1.9.11",
       "depth": 0,

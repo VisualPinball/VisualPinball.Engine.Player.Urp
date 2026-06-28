@@ -2,6 +2,7 @@
   "dependencies": {
     "com.bartofzo.nativetrees": "0.1.10",
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
+    "com.unity.universal-screenspacereflection": "file:../../URP-ScreenSpaceReflection",
     "org.visualpinball.engine.player": "file:../../VisualPinball.Engine.Player",
     "org.visualpinball.engine.unity": "file:../../VisualPinball.Engine",
     "org.visualpinball.engine.unity.urp": "file:../../VisualPinball.Unity.Urp",
