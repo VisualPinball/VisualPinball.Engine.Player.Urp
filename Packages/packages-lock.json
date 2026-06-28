@@ -326,7 +326,7 @@
       "source": "local",
       "dependencies": {
         "com.unity.render-pipelines.universal": "12.1.6",
-        "org.visualpinball.engine.unity": "0.0.1-preview.182"
+        "org.visualpinball.engine.unity": "0.0.1-preview.183"
       }
     },
     "org.visualpinball.engine.unity.visualscripting": {
