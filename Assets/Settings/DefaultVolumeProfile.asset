@@ -161,10 +161,10 @@ MonoBehaviour:
   active: 1
   postExposure:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -5.23
   contrast:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -5.7
   colorFilter:
     m_OverrideState: 1
     m_Value: {r: 1, g: 1, b: 1, a: 1}
@@ -843,13 +843,13 @@ MonoBehaviour:
     m_Value: 0
   focusDistance:
     m_OverrideState: 1
-    m_Value: 10
+    m_Value: 1.22
   aperture:
     m_OverrideState: 1
-    m_Value: 5.6
+    m_Value: 7.2
   focalLength:
     m_OverrideState: 1
-    m_Value: 50
+    m_Value: 97
   bladeCount:
     m_OverrideState: 1
     m_Value: 5
@@ -858,7 +858,7 @@ MonoBehaviour:
     m_Value: 1
   bladeRotation:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -16
 --- !u!114 &4251301726029935498
 MonoBehaviour:
   m_ObjectHideFlags: 3

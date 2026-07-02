@@ -1,25 +1,70 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 
-// Generates the skybox-based ambient + reflection at runtime. Unity does NOT auto-build the
-// skybox ambient probe in play mode / builds when "Auto Generate" lighting is off and nothing
-// is baked — it falls back to the flat ambient color (a cool gray), so the HDRI never lights the
-// meshes. Calling DynamicGI.UpdateEnvironment() here drives ambient + reflections from the HDRI,
-// matching the HDRP player. Runs before scene objects so the environment is ready immediately.
+// Drives the scene's environment from an HDRI cubemap at runtime, and lets you A/B test several.
+//
+// Why this exists: URP does NOT build the skybox ambient probe in play mode / builds when "Auto
+// Generate" lighting is off and nothing is baked (it falls back to the flat cool ambient color), and
+// the skybox-derived SPECULAR reflection doesn't reach metals either. So here we (1) point the skybox
+// material's cubemap at the chosen HDRI, (2) set it as the custom reflection so metals reflect it,
+// and (3) call DynamicGI.UpdateEnvironment() for the diffuse ambient. All runtime, no baking, so it
+// works with tables loaded at runtime.
+//
+// A/B testing: drop several HDRI cubemaps into 'Hdris', then change 'Index' in the Inspector or press
+// 'Cycle Key' (default H) in play mode to switch. Note: switching writes to the shared skybox material
+// asset, so whichever HDRI you leave it on persists after you exit play.
 [DefaultExecutionOrder(-1000)]
 public sealed class UrpEnvironmentSetup : MonoBehaviour
 {
-	private void Awake()
+	[Tooltip("HDRI cubemaps to A/B test (must be imported with Texture Shape = Cube). Leave empty to use the skybox material's current cubemap.")]
+	[SerializeField] private Cubemap[] hdris;
+
+	[Tooltip("Active HDRI: index into the Hdris list above.")]
+	[SerializeField] private int index;
+
+	[Tooltip("Press this key in play mode to cycle to the next HDRI.")]
+	[SerializeField] private Key cycleKey = Key.H;
+
+	[Tooltip("Skybox material to drive. Defaults to the scene's skybox material (RenderSettings.skybox).")]
+	[SerializeField] private Material skyboxMaterial;
+
+	private static readonly int TexId = Shader.PropertyToID("_Tex");
+	private int _lastApplied = -1;
+
+	private void Awake() => Apply();
+
+	private void Update()
 	{
+		var kb = Keyboard.current;
+		if (kb != null && hdris != null && hdris.Length > 1 && kb[cycleKey].wasPressedThisFrame) {
+			index = (index + 1) % hdris.Length;
+			Apply();
+		} else if (index != _lastApplied) {
+			// Index changed from the Inspector during play.
+			Apply();
+		}
+	}
+
+	private void Apply()
+	{
+		var sky = skyboxMaterial != null ? skyboxMaterial : RenderSettings.skybox;
+
+		// Swap the skybox cubemap to the selected HDRI (if a list is provided).
+		if (hdris != null && hdris.Length > 0) {
+			index = Mathf.Clamp(index, 0, hdris.Length - 1);
+			var chosen = hdris[index];
+			if (chosen != null && sky != null && sky.HasProperty(TexId)) {
+				sky.SetTexture(TexId, chosen);
+			}
+		}
+
+		// Diffuse ambient from the skybox.
 		RenderSettings.ambientMode = AmbientMode.Skybox;
 
-		// Drive the environment SPECULAR reflection (what metals reflect) straight from the HDRI
-		// cubemap. DynamicGI.UpdateEnvironment regenerates the diffuse ambient probe at runtime, but
-		// the skybox-derived specular reflection wasn't reaching metals (they stayed cool/gray);
-		// pointing customReflectionTexture at the skybox cubemap guarantees metals reflect the warm
-		// HDRI. Runtime-only (no baking) so it works with tables loaded at runtime.
-		var sky = RenderSettings.skybox;
-		var cube = sky != null && sky.HasProperty("_Tex") ? sky.GetTexture("_Tex") as Cubemap : null;
+		// Specular reflection (what metals reflect) straight from the HDRI cubemap — the
+		// skybox-derived reflection doesn't reach metals at runtime, so point it directly.
+		var cube = sky != null && sky.HasProperty(TexId) ? sky.GetTexture(TexId) as Cubemap : null;
 		if (cube != null) {
 			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 			RenderSettings.customReflectionTexture = cube;
@@ -28,5 +73,10 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 		}
 
 		DynamicGI.UpdateEnvironment();
+
+		_lastApplied = index;
+		if (cube != null) {
+			Debug.Log($"UrpEnvironmentSetup: HDRI [{index}] = {cube.name}");
+		}
 	}
 }
