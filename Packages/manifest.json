@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "com.cysharp.unitask": "2.5.11",
     "com.bartofzo.nativetrees": "0.1.10",
     "com.coplaydev.unity-mcp": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
     "com.unity.universal-screenspacereflection": "file:../../URP-ScreenSpaceReflection",
@@ -7,6 +8,7 @@
     "org.visualpinball.engine.unity": "file:../../VisualPinball.Engine",
     "org.visualpinball.engine.unity.urp": "file:../../VisualPinball.Unity.Urp",
     "org.visualpinball.engine.missionpinball": "file:../../VisualPinball.Engine.Mpf",
+    "org.visualpinball.unity.webshow": "file:../../VisualPinball.Unity.WebShow",
     "org.visualpinball.engine.dmd": "file:../../VisualPinball.Engine.DMD/VisualPinball.Engine.DMD.Unity",
     "org.visualpinball.engine.pinmame": "file:../../VisualPinball.Engine.PinMAME/VisualPinball.Engine.PinMAME.Unity",
     "org.visualpinball.engine.unity.visualscripting": "file:../../VisualPinball.Unity.VisualScripting",
@@ -62,6 +64,15 @@
       "url": "https://registry.visualpinball.org/",
       "scopes": [
         "com.bartofzo"
+      ]
+    },
+    {
+      "name": "VoltUPR",
+      "url": "https://upr.voltstro.dev",
+      "scopes": [
+        "dev.voltstro",
+        "com.cysharp.unitask",
+        "org.nuget"
       ]
     }
   ]
