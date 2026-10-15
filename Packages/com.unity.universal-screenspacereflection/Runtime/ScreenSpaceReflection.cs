@@ -23,11 +23,25 @@ namespace UniversalScreenSpaceReflection
 
         private ScreenSpaceReflectionPass m_Pass;
         private bool m_HasLoggedMissingResources;
+        private bool m_Supported;
         private const string k_LogPrefix = "[UniversalScreenSpaceReflection]";
 
         /// <inheritdoc/>
         public override void Create()
         {
+            // The compute shaders only exist for the renderers they're compiled for (not
+            // OpenGL), and the pass allocates compute buffers when it's constructed. Either
+            // throws, which would fail the creation of the whole render pipeline, so without
+            // compute support the feature switches itself off before creating the pass.
+            m_Supported = false;
+            if (depthPyramidCS == null || screenSpaceReflectionsCS == null || resolveShader == null)
+                return;
+            if (!IsSupported())
+            {
+                Debug.LogWarning($"{k_LogPrefix} Not supported with {SystemInfo.graphicsDeviceType}, screen space reflections are off.");
+                return;
+            }
+
             if (m_Pass == null)
             {
                 m_Pass = new ScreenSpaceReflectionPass();
@@ -36,8 +50,18 @@ namespace UniversalScreenSpaceReflection
 
             // Re-run Setup whenever resources change. Setup is idempotent: it disposes the
             // old engine material before creating a new one and reassigns the mip generator.
-            if (depthPyramidCS != null && screenSpaceReflectionsCS != null && resolveShader != null)
-                m_Pass.Setup(depthPyramidCS, screenSpaceReflectionsCS, resolveShader, renderingPath);
+            m_Pass.Setup(depthPyramidCS, screenSpaceReflectionsCS, resolveShader, renderingPath);
+            m_Supported = true;
+        }
+
+        private bool IsSupported()
+        {
+            return SystemInfo.supportsComputeShaders
+                && depthPyramidCS.HasKernel("KCopyDepthTextureToMipChain")
+                && depthPyramidCS.HasKernel("KDepthDownsample8DualUav")
+                && screenSpaceReflectionsCS.HasKernel("ScreenSpaceReflectionsTracing")
+                && screenSpaceReflectionsCS.HasKernel("ScreenSpaceReflectionsReprojection")
+                && screenSpaceReflectionsCS.HasKernel("CopyColorTarget");
         }
 
 #if UNITY_EDITOR
@@ -60,7 +84,7 @@ namespace UniversalScreenSpaceReflection
 #if UNITY_6000_0_OR_NEWER
     #pragma warning disable CS0618
 #endif
-            m_Pass.SetCameraColorTargetHandle(renderer.cameraColorTargetHandle);
+            m_Pass?.SetCameraColorTargetHandle(renderer.cameraColorTargetHandle);
 #if UNITY_6000_0_OR_NEWER
     #pragma warning restore CS0618
 #endif
@@ -75,7 +99,7 @@ namespace UniversalScreenSpaceReflection
             if (cameraType == CameraType.Preview || cameraType == CameraType.Reflection)
                 return;
 
-            if (!ValidateResources())
+            if (!ValidateResources() || !m_Supported)
                 return;
 
             // No active SSR Volume override -> do not enqueue. This is the migration path:
