@@ -30,6 +30,7 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 	[SerializeField] private Material skyboxMaterial;
 
 	private static readonly int TexId = Shader.PropertyToID("_Tex");
+	private static readonly int ExposureId = Shader.PropertyToID("_Exposure");
 	private int _lastApplied = -1;
 
 	private void Awake() => Apply();
@@ -68,6 +69,8 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 		if (cube != null) {
 			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
 			RenderSettings.customReflectionTexture = cube;
+			// the raw cubemap: reflect it as bright as the skybox shows it
+			RenderSettings.reflectionIntensity = sky.HasProperty(ExposureId) ? sky.GetFloat(ExposureId) : 1f;
 		} else {
 			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
 		}
