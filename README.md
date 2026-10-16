@@ -21,14 +21,13 @@ Keep this project and its dependencies as siblings under one parent directory. T
 | `VisualPinball.Engine.Player` | Shared player UI, settings, input, and table loading |
 | `VisualPinball.Engine` | Core engine and Unity integration |
 | `VisualPinball.Unity.Urp` | URP material, light, and render pipeline integration |
-| `URP-ScreenSpaceReflection` | Screen space reflection renderer feature |
 | `VisualPinball.Engine.PinMAME/VisualPinball.Engine.PinMAME.Unity` | PinMAME game logic |
 | `VisualPinball.Engine.Mpf` | Mission Pinball Framework game logic |
 | `VisualPinball.Engine.DMD/VisualPinball.Engine.DMD.Unity` | DMD integration |
 | `VisualPinball.Unity.VisualScripting` | Visual Scripting game logic |
 | `VisualPinball.Unity.WebShow` | Web display integration |
 
-Unity resolves the remaining registry and Git dependencies from the manifest. If a local package cannot be found, check the sibling directory layout and the package path first. Follow the engine and game logic packages' build instructions when their managed assemblies or native plugins need to be rebuilt.
+The screen space reflection renderer feature is embedded in [Packages/com.unity.universal-screenspacereflection](Packages/com.unity.universal-screenspacereflection). Unity resolves the remaining registry and Git dependencies from the manifest. If a local package cannot be found, check the sibling directory layout and the package path first. Follow the engine and game logic packages' build instructions when their managed assemblies or native plugins need to be rebuilt.
 
 ## Run a table
 
