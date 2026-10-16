@@ -22,28 +22,32 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 		private const string SkyboxMaterialPath = "Assets/Environment/WarehouseSkybox.mat";
 		private const string ScenePath = "Assets/Scenes/PlayerScene.unity";
 
-		// Calibrated 2026-07-02 by A/B region stats against the HDRP player (same camera pose,
-		// table lights only; neutral wooden_studio_17_1k HDRI first, then this warehouse HDRI).
-		// Two independent knobs:
-		// - SkyExposure: how bright the visible room reads. HDRP's histogram metering exposes
-		//   for the bright table and leaves the room moody, so this sits far below the physical
-		//   2^6.04 boost the HDRP sky volume uses.
-		// - AmbientIntensity: the sky-ambient fill on the playfield. Kept LOW on purpose — HDRP
-		//   runs SSGI/AO which correctly darkens the enclosed cabinet interior; URP's flat
-		//   ambient probe has no such occlusion, so a high value washes the playfield out (and
-		//   tints blue art green under this warm HDRI).
-		// Negative = auto: normalized by the HDRI's measured average luminance so any cubemap
-		// lands at the calibrated room brightness (see TargetRoomLuminance). Set a positive value
-		// to override per HDRI (e.g. to chase a specific HDRP-authored mood).
-		private const float SkyExposure = -1f;
+		// Derived from the HDRP player's own numbers, so both render the same:
+		// - SkyExposure: the HDRP sky volume brightens the HDRI by 2^HdrpSkyExposureEv, and HDRP's camera
+		//   exposure (see UrpPhysicalUnits.ExposureScale) maps that to the screen. URP's skybox exposure
+		//   is the product of the two.
+		// - AmbientIntensity: URP computes the ambient probe from that same exposed skybox, as HDRP does
+		//   from its sky, so 1 is physically the same fill.
+		// The reflections use the raw cubemap (see UrpEnvironmentSetup), which applies the sky exposure
+		// to them at runtime.
+		// A negative SkyExposure normalizes by the HDRI's measured average luminance instead (see
+		// TargetRoomLuminance), for HDRIs the HDRP player has no exposure for.
+		private const float HdrpSkyExposureEv = 6.04f;
+		// (with UrpPhysicalUnits.CalibrationEv, this lands where a sweep of the sky alone matched HDRP: 0.74)
+		private static readonly float SkyExposure = Mathf.Pow(2f, HdrpSkyExposureEv) * VisualPinball.Unity.Urp.UrpPhysicalUnits.ExposureScale;
 		private const float SkyRotation = 92f;
-		private const float AmbientIntensity = 0.4f;
+		private const float AmbientIntensity = 1f;
 		private const float ReflectionIntensity = 1f;
 
 		// URP stand-in for HDRP's auto-exposure (pre-tonemap EV lift via ColorAdjustments).
 		// Zero after calibration — lamp/emissive levels are matched at the source via
 		// UrpPhysicalUnits (ReferenceEv100 / EmissiveExtraEv); this stays as the global trim.
 		private const float PostExposureEv = 0f;
+
+		// The HDRP player's bloom settings.
+		private const float HdrpBloomThreshold = 1.15f;
+		private const float HdrpBloomIntensity = 0.907f;
+		private const float HdrpBloomScatter = 0.431f;
 
 		// HDRP's auto-exposure lands any HDRI at a similar perceived room brightness; URP has no
 		// exposure, so the equivalent is normalizing the skybox exposure by the cubemap's average
@@ -158,7 +162,8 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 				300f, Color.white, 4900f, 0f, 0f, 0f);
 			AddEnvLight(root, "Spot Light_001", LightType.Spot,
 				new Vector3(-0.583f, 0.773f, 0.611f), new Vector3(34.908f, 97.764f, 179.361f),
-				475.14f, new Color(0.8544f, 0.4187f, 0.9151f), 6570f, 3.51f, 98.05f, 21.8f);
+				475.14f, new Color(0.8544f, 0.4187f, 0.9151f), 6570f, 3.51f, 98.05f, 21.8f,
+				enabled: false); // off in the HDRP player
 			AddEnvLight(root, "Spot Light_002", LightType.Spot,
 				new Vector3(0.5532f, 0.3169f, -0.542f), new Vector3(62.031f, 277.904f, 282.503f),
 				28.094f, Color.white, 17798f, 3.12f, 79f, 21.8f);
@@ -178,7 +183,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 
 		private static void AddEnvLight(GameObject root, string name, LightType type, Vector3 position,
 			Vector3 euler, float physicalIntensity, Color filter, float kelvin, float range,
-			float spotAngle, float innerSpotAngle)
+			float spotAngle, float innerSpotAngle, bool enabled = true)
 		{
 			var go = new GameObject(name);
 			go.transform.SetParent(root.transform, false);
@@ -197,6 +202,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 				light.innerSpotAngle = innerSpotAngle;
 			}
 			light.shadows = LightShadows.Soft;
+			light.enabled = enabled;
 		}
 
 		// Logs the live environment state — usable in play mode to verify what the runtime
@@ -252,7 +258,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
 			RenderSettings.reflectionIntensity = ReflectionIntensity;
 
-			ApplyPostExposure();
+			ApplyPostProcessing();
 			CreateEnvironmentLights();
 
 			DynamicGI.UpdateEnvironment();
@@ -428,11 +434,11 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			return disabled;
 		}
 
-		private static void ApplyPostExposure()
+		private static void ApplyPostProcessing()
 		{
 			var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
 			if (!profile) {
-				Debug.LogWarning($"EnvironmentSetupTool: no volume profile at {ProfilePath}; post exposure not applied.");
+				Debug.LogWarning($"EnvironmentSetupTool: no volume profile at {ProfilePath}; post processing not applied.");
 				return;
 			}
 			if (!profile.TryGet<ColorAdjustments>(out var colorAdjustments)) {
@@ -442,7 +448,29 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			colorAdjustments.active = true;
 			colorAdjustments.postExposure.overrideState = true;
 			colorAdjustments.postExposure.value = PostExposureEv;
+			// the HDRP player grades without contrast
+			colorAdjustments.contrast.Override(0f);
 			EditorUtility.SetDirty(colorAdjustments);
+
+			// The HDRP player's bloom (VPEPostProcess): threshold and scatter map the same in both pipelines.
+			// HDRP's intensity is exponential (2^i - 1), URP's linear. HDRP's bloom also conserves energy
+			// (what spreads out is taken away from the bright source), URP's only adds, which leaves highlights
+			// a bit hotter in URP.
+			if (!profile.TryGet<Bloom>(out var bloom)) {
+				bloom = profile.Add<Bloom>();
+				AssetDatabase.AddObjectToAsset(bloom, profile);
+			}
+			bloom.active = true;
+			bloom.threshold.Override(HdrpBloomThreshold);
+			bloom.intensity.Override(Mathf.Pow(2f, HdrpBloomIntensity) - 1f);
+			bloom.scatter.Override(HdrpBloomScatter);
+			EditorUtility.SetDirty(bloom);
+
+			// the HDRP player has no vignette
+			if (profile.TryGet<Vignette>(out var vignette)) {
+				vignette.active = false;
+				EditorUtility.SetDirty(vignette);
+			}
 			EditorUtility.SetDirty(profile);
 		}
 	}
