@@ -289,9 +289,9 @@
       }
     },
     "com.unity.universal-screenspacereflection": {
-      "version": "file:../../URP-ScreenSpaceReflection",
+      "version": "file:com.unity.universal-screenspacereflection",
       "depth": 0,
-      "source": "local",
+      "source": "embedded",
       "dependencies": {
         "com.unity.render-pipelines.core": "14.0.0"
       }
@@ -343,6 +343,13 @@
       },
       "url": "https://upr.voltstro.dev"
     },
+    "io.sentry.unity": {
+      "version": "https://github.com/getsentry/unity.git#4.10.3",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "0f9db21273bed4aa52ea10e1b6d2406998f69515"
+    },
     "org.nuget.voltrpc": {
       "version": "3.2.1",
       "depth": 2,
@@ -374,6 +381,20 @@
       "source": "local",
       "dependencies": {
         "com.unity.nuget.newtonsoft-json": "3.2.1",
+        "org.visualpinball.engine.unity": "0.0.1-preview.212"
+      }
+    },
+    "org.visualpinball.engine.pinup": {
+      "version": "file:../../VisualPinball.Engine.PinUp/VisualPinball.Engine.PinUp.Unity",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {
+        "com.unity.nuget.newtonsoft-json": "3.2.2",
+        "com.unity.ugui": "2.5.0",
+        "com.unity.modules.audio": "1.0.0",
+        "com.unity.modules.unitywebrequestaudio": "1.0.0",
+        "com.unity.modules.video": "1.0.0",
+        "com.unity.modules.imageconversion": "1.0.0",
         "org.visualpinball.engine.unity": "0.0.1-preview.212"
       }
     },
@@ -411,7 +432,7 @@
       "source": "local",
       "dependencies": {
         "com.unity.render-pipelines.universal": "17.5.0",
-        "org.visualpinball.engine.unity": "0.0.1-preview.202"
+        "org.visualpinball.engine.unity": "0.0.1-preview.217"
       }
     },
     "org.visualpinball.engine.unity.visualscripting": {
@@ -709,20 +730,6 @@
         "com.unity.modules.physics": "1.0.0",
         "com.unity.modules.jsonserialize": "1.0.0",
         "com.unity.modules.subsystems": "1.0.0"
-      }
-    },
-    "org.visualpinball.engine.pinup": {
-      "version": "file:../../VisualPinball.Engine.PinUp/VisualPinball.Engine.PinUp.Unity",
-      "depth": 0,
-      "source": "local",
-      "dependencies": {
-        "com.unity.nuget.newtonsoft-json": "3.2.2",
-        "com.unity.ugui": "2.5.0",
-        "com.unity.modules.audio": "1.0.0",
-        "com.unity.modules.unitywebrequestaudio": "1.0.0",
-        "com.unity.modules.video": "1.0.0",
-        "com.unity.modules.imageconversion": "1.0.0",
-        "org.visualpinball.engine.unity": "0.0.1-preview.212"
       }
     }
   }
