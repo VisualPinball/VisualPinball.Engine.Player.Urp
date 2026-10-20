@@ -1,0 +1,18 @@
+{
+  "name": "Vpe.Player.Urp.Graphics.Tests",
+  "references": [
+    "VisualPinball.Engine.Player",
+    "VisualPinball.Engine.Unity.Urp",
+    "VisualPinball.Unity",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "VisualPinball.Engine.Unity.Urp.Editor",
+    "Unity.RenderPipelines.Core.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

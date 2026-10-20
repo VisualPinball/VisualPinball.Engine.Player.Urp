@@ -334,6 +334,15 @@
       },
       "url": "https://upr.voltstro.dev"
     },
+    "dev.voltstro.unitywebbrowser.engine.cef.linux.x64": {
+      "version": "2.2.8",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {
+        "dev.voltstro.unitywebbrowser.engine.cef": "2.2.8"
+      },
+      "url": "https://upr.voltstro.dev"
+    },
     "dev.voltstro.unitywebbrowser.engine.cef.win.x64": {
       "version": "2.2.8",
       "depth": 1,
@@ -432,7 +441,7 @@
       "source": "local",
       "dependencies": {
         "com.unity.render-pipelines.universal": "17.5.0",
-        "org.visualpinball.engine.unity": "0.0.1-preview.217"
+        "org.visualpinball.engine.unity": "0.0.1-preview.221"
       }
     },
     "org.visualpinball.engine.unity.visualscripting": {
