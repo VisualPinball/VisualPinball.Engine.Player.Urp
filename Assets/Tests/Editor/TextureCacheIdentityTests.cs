@@ -8,6 +8,50 @@ using VisualPinball.Engine.Player;
 public class TextureCacheIdentityTests
 {
     [Test]
+    public void VersionThreeCacheLoadsAndRetainsStrictSourceValidation()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vpe-legacy-cache-test-" + Guid.NewGuid());
+        Directory.CreateDirectory(root);
+        var package = Path.Combine(root, "table.vpe");
+        var previousCompression = VpeTextureCache.CompressPayloadOnWrite;
+        try {
+            using (var zip = ZipFile.Open(package, ZipArchiveMode.Create)) {
+                using var writer = new StreamWriter(zip.CreateEntry("table/textures/playfield.png").Open());
+                writer.Write("texture");
+            }
+            VpeTextureCache.CompressPayloadOnWrite = false;
+            VpeTextureCache.Write(root, package, 123, new VpeTextureCache.Manifest(), new byte[] { 1, 2, 3 });
+            var variant = VpeTextureCache.GetCachePath(root, package, 123);
+            var legacy = VpeTextureCache.GetCachePath(root, package);
+            // Version 3 has the same manifest/payload layout, but no content-identity string.
+            using (var reader = new BinaryReader(File.OpenRead(variant)))
+            using (var writer = new BinaryWriter(File.Create(legacy))) {
+                writer.Write(reader.ReadUInt32());
+                Assert.That(reader.ReadInt32(), Is.EqualTo(4));
+                writer.Write(3);
+                writer.Write(reader.ReadInt64()); // settings
+                writer.Write(reader.ReadInt64()); // source length
+                writer.Write(reader.ReadInt64()); // source timestamp
+                reader.ReadString(); // omit the version-4 content identity
+                reader.BaseStream.CopyTo(writer.BaseStream);
+            }
+            File.Delete(variant);
+            Assert.That(VpeTextureCache.TryLoad(root, package, 123, out var loaded), Is.True);
+            Assert.That(loaded.CookedData, Is.EqualTo(new byte[] { 1, 2, 3 }));
+            Assert.That(VpeTextureCache.TryLoad(root, package, 456, out _), Is.False);
+            var timestamp = File.GetLastWriteTimeUtc(package);
+            File.SetLastWriteTimeUtc(package, timestamp.AddMinutes(1));
+            Assert.That(VpeTextureCache.TryLoad(root, package, 123, out _), Is.False, "Legacy caches still require matching timestamps");
+            File.SetLastWriteTimeUtc(package, timestamp);
+            using (var stream = new FileStream(package, FileMode.Append)) stream.WriteByte(0);
+            Assert.That(VpeTextureCache.TryLoad(root, package, 123, out _), Is.False, "Legacy caches still require matching source lengths");
+        } finally {
+            VpeTextureCache.CompressPayloadOnWrite = previousCompression;
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public void ScreenshotsPreserveCacheButTextureAndMaterialChangesInvalidateIt()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpe-cache-test-" + Guid.NewGuid());
