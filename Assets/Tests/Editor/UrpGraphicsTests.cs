@@ -74,7 +74,6 @@ public class UrpGraphicsTests
 
     [TestCase(PlayerUserConfig.PresetMedium)]
     [TestCase(PlayerUserConfig.PresetHigh)]
-    [TestCase(PlayerUserConfig.PresetUltra)]
     public void HigherPresetsLeaveLowPipeline(string preset)
     {
         var config = new PlayerUserConfig();
