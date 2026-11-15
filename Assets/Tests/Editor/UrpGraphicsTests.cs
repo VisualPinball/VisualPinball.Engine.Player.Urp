@@ -57,7 +57,7 @@ public class UrpGraphicsTests
         Assert.That(QualitySettings.names[config.qualityLevel], Is.EqualTo("URP Low"));
         Assert.That(config.ssr || config.ssao || config.ssgi || config.bloom, Is.False);
         Assert.That(config.antiAliasing, Is.EqualTo((int)VpeAntiAliasing.Fxaa));
-        Assert.That(config.textureSize, Is.EqualTo(PlayerUserConfig.TextureSizeFull));
+        Assert.That(config.textureSize, Is.EqualTo(PlayerUserConfig.TextureSizeAuto));
         var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Low_RPAsset.asset");
         Assert.That(QualitySettings.GetRenderPipelineAssetAt(config.qualityLevel), Is.EqualTo(pipeline));
         Assert.That(pipeline.renderScale, Is.EqualTo(0.7f).Within(0.001));
