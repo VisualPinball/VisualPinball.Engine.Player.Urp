@@ -145,6 +145,11 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 		// angles/ranges are the HDRP world values; intensities are the HDRP physical values
 		// (candela for spots, lux for the directional) converted through
 		// UrpPhysicalUnits.LightScale; HDRP color temperatures are baked into the color.
+		//
+		// Only the directional light casts shadows. HDRP renders the tripods' with 128 px maps over a 135°
+		// cone (some 11 cm a texel at the table), which leave nothing of the table in them, and Spot
+		// Light_002's near plane (1.15 m) lies beyond the table. Shadows of theirs in URP would be ones the
+		// HDRP player doesn't show: the low tripods put the plunger lane in the cabinet wall's shadow.
 
 		private const string EnvironmentLightsRootName = "EnvironmentLights (VPE)";
 
@@ -166,7 +171,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 				enabled: false); // off in the HDRP player
 			AddEnvLight(root, "Spot Light_002", LightType.Spot,
 				new Vector3(0.5532f, 0.3169f, -0.542f), new Vector3(62.031f, 277.904f, 282.503f),
-				28.094f, Color.white, 17798f, 3.12f, 79f, 21.8f);
+				28.094f, Color.white, 17798f, 3.12f, 79f, 21.8f, shadows: false);
 			// Note: the tripod's Light objects carry their own rotation — (0, 339.1, 90), firing
 			// horizontally across the table from the front-right — not the bulb meshes' (270, 69, 0).
 			var tripod = new GameObject("Tripod_Work_Light_ON");
@@ -175,15 +180,15 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			// reads ~0.6× of HDRP's reflector model on the playfield (solo A/B 2026-07-02).
 			AddEnvLight(tripod, "Tripod Work Light 1", LightType.Spot,
 				new Vector3(1.722f, 0.711f, -2.654f), new Vector3(0f, 339.125f, 90f),
-				1547f, Color.white, 0f, 10f, 135f, 1f);
+				1547f, Color.white, 0f, 10f, 135f, 1f, shadows: false);
 			AddEnvLight(tripod, "Tripod Work Light 2", LightType.Spot,
 				new Vector3(1.273f, 0.711f, -2.825f), new Vector3(0f, 339.125f, 90f),
-				1547f, Color.white, 0f, 10f, 135f, 1f);
+				1547f, Color.white, 0f, 10f, 135f, 1f, shadows: false);
 		}
 
 		private static void AddEnvLight(GameObject root, string name, LightType type, Vector3 position,
 			Vector3 euler, float physicalIntensity, Color filter, float kelvin, float range,
-			float spotAngle, float innerSpotAngle, bool enabled = true)
+			float spotAngle, float innerSpotAngle, bool enabled = true, bool shadows = true)
 		{
 			var go = new GameObject(name);
 			go.transform.SetParent(root.transform, false);
@@ -201,7 +206,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 				light.spotAngle = spotAngle;
 				light.innerSpotAngle = innerSpotAngle;
 			}
-			light.shadows = LightShadows.Soft;
+			light.shadows = shadows ? LightShadows.Soft : LightShadows.None;
 			light.enabled = enabled;
 		}
 
