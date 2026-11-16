@@ -14,6 +14,7 @@ using UnityEngine.Rendering;
 // A/B testing: drop several HDRI cubemaps into 'Hdris', then change 'Index' in the Inspector or press
 // 'Cycle Key' (default H) in play mode to switch. Note: switching writes to the shared skybox material
 // asset, so whichever HDRI you leave it on persists after you exit play.
+[DisallowMultipleComponent]
 [DefaultExecutionOrder(-1000)]
 public sealed class UrpEnvironmentSetup : MonoBehaviour
 {

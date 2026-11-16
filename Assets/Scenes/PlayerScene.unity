@@ -448,8 +448,6 @@ GameObject:
   - component: {fileID: 832575519}
   - component: {fileID: 832575518}
   - component: {fileID: 832575522}
-  - component: {fileID: 832575521}
-  - component: {fileID: 832575520}
   m_Layer: 0
   m_Name: Global Volume
   m_TagString: Untagged
@@ -489,38 +487,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &832575520
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 832575517}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7b466931c57ed574dabdd895c8a93193, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UrpEnvironmentSetup
-  hdris: []
-  index: 0
-  cycleKey: 22
-  skyboxMaterial: {fileID: 0}
---- !u!114 &832575521
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 832575517}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7b466931c57ed574dabdd895c8a93193, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::UrpEnvironmentSetup
-  hdris: []
-  index: 0
-  cycleKey: 22
-  skyboxMaterial: {fileID: 0}
 --- !u!114 &832575522
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -534,7 +500,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UrpEnvironmentSetup
   hdris:
-  - {fileID: 8900000, guid: e5c280bb0a2614148b99b04026bd01aa, type: 3}
+  - {fileID: 8900000, guid: 963902a600ac4efb8748807f93dc3cb0, type: 3}
+  - {fileID: 8900000, guid: 882013cc3e4f44e59052fc2f0353c77e, type: 3}
+  - {fileID: 8900000, guid: 071be6ef65b741aeb118986c19fa4bdf, type: 3}
+  - {fileID: 8900000, guid: cab9e9284b0f49318518e1f4649db9ff, type: 3}
+  - {fileID: 8900000, guid: 3cab57e44a45492590d47f2d7bcafa0d, type: 3}
+  - {fileID: 8900000, guid: d7115799792e4583843cc4b7667b17dd, type: 3}
+  - {fileID: 8900000, guid: e7a3a74955604a41ad63ac350ad670d9, type: 3}
   index: 0
   cycleKey: 22
   skyboxMaterial: {fileID: 0}

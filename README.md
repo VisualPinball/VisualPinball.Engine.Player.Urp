@@ -43,7 +43,7 @@ The shared package also provides **VPE → Load Test → Launch** for editor tes
 
 The desktop **PC** quality level uses [PC_RPAsset.asset](Assets/Settings/PC_RPAsset.asset) and [PC_Renderer.asset](Assets/Settings/PC_Renderer.asset). The project also contains a **Mobile** quality level with separate renderer assets.
 
-`Assets/Environment/` is ignored for new files. HDRI textures (`.hdr` and `.exr`) and their Unity metadata are excluded from this repository's history and must be supplied locally. The existing skybox materials remain tracked. For a fresh checkout, import your chosen HDRI as a cubemap and assign it to the scene's skybox material and the environment component's HDRI list as needed; a newly imported texture may have a different asset GUID.
+The skybox material and the scene's environment component reference cubemaps from the shared player package's `Assets/Environment/` folder. The scene starts with `Blur2.hdr`. To try a local HDRI, import it as a cubemap in this project's ignored `Assets/Environment/` folder and add it to the component's HDRI list.
 
 [UrpEnvironmentSetup.cs](Assets/Runtime/UrpEnvironmentSetup.cs) supplies runtime skybox ambient lighting and custom cubemap reflections for tables loaded after startup. Import HDRIs used by this component with **Texture Shape = Cube**. When multiple HDRIs are assigned, **H** cycles through them by default; switching also changes the shared skybox material.
 
