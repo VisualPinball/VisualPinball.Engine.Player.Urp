@@ -1,6 +1,6 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
+using VisualPinball.Engine.Player;
 
 // Drives the scene's environment from an HDRI cubemap at runtime, and lets you A/B test several.
 //
@@ -12,8 +12,8 @@ using UnityEngine.Rendering;
 // works with tables loaded at runtime.
 //
 // A/B testing: drop several HDRI cubemaps into 'Hdris', then change 'Index' in the Inspector or press
-// 'Cycle Key' (default H) in play mode to switch. Note: switching writes to the shared skybox material
-// asset, so whichever HDRI you leave it on persists after you exit play.
+// the player's Next Environment Map key (bindable, default E) in play mode to switch. Note: switching
+// writes to the shared skybox material asset, so whichever HDRI you leave it on persists after you exit play.
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-1000)]
 public sealed class UrpEnvironmentSetup : MonoBehaviour
@@ -24,9 +24,6 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 	[Tooltip("Active HDRI: index into the Hdris list above.")]
 	[SerializeField] private int index;
 
-	[Tooltip("Press this key in play mode to cycle to the next HDRI.")]
-	[SerializeField] private Key cycleKey = Key.H;
-
 	[Tooltip("Skybox material to drive. Defaults to the scene's skybox material (RenderSettings.skybox).")]
 	[SerializeField] private Material skyboxMaterial;
 
@@ -36,16 +33,28 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 
 	private void Awake() => Apply();
 
+	private void OnEnable()
+	{
+		if (hdris != null && hdris.Length > 1) {
+			EnvironmentMaps.Register(Next);
+		}
+	}
+
+	private void OnDisable() => EnvironmentMaps.Unregister(Next);
+
 	private void Update()
 	{
-		var kb = Keyboard.current;
-		if (kb != null && hdris != null && hdris.Length > 1 && kb[cycleKey].wasPressedThisFrame) {
-			index = (index + 1) % hdris.Length;
-			Apply();
-		} else if (index != _lastApplied) {
-			// Index changed from the Inspector during play.
+		// Index changed from the Inspector during play.
+		if (index != _lastApplied) {
 			Apply();
 		}
+	}
+
+	private string Next()
+	{
+		index = (index + 1) % hdris.Length;
+		Apply();
+		return hdris[index] != null ? hdris[index].name : null;
 	}
 
 	private void Apply()
