@@ -72,9 +72,27 @@ public class UrpGraphicsTests
         Assert.That(lowRenderer, Is.Not.SameAs(pc.rendererDataList[0]));
     }
 
-    [TestCase(PlayerUserConfig.PresetMedium)]
+    [Test]
+    public void MediumReducesRenderScaleAndKeepsShadowsAndOcclusion()
+    {
+        var config = PlayerUserConfig.CreateDefault();
+        Assert.That(config.graphicsPreset, Is.EqualTo(PlayerUserConfig.PresetMedium));
+        Assert.That(config.qualityLevelName, Is.EqualTo("Balanced"));
+        var pipeline = (UniversalRenderPipelineAsset)QualitySettings.GetRenderPipelineAssetAt(config.qualityLevel);
+        var pc = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+        Assert.That(pipeline.renderScale, Is.EqualTo(0.8f).Within(0.001));
+        Assert.That(pipeline.rendererDataList[0], Is.SameAs(pc.rendererDataList[0]));
+        Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(pc.shadowCascadeCount));
+        Assert.That(pipeline.mainLightShadowmapResolution, Is.EqualTo(pc.mainLightShadowmapResolution));
+        Assert.That(pipeline.supportsAdditionalLightShadows, Is.True);
+        Assert.That(config.shadows, Is.EqualTo((int)VpeShadows.High));
+        Assert.That(config.ssao, Is.True);
+        Assert.That(config.ssr, Is.False);
+    }
+
     [TestCase(PlayerUserConfig.PresetHigh)]
-    public void HigherPresetsLeaveLowPipeline(string preset)
+    [TestCase(PlayerUserConfig.PresetUltra)]
+    public void HigherPresetsSelectTheFullResolutionPipeline(string preset)
     {
         var config = new PlayerUserConfig();
         config.ApplyGraphicsPreset(PlayerUserConfig.PresetLow);
@@ -85,6 +103,7 @@ public class UrpGraphicsTests
         Assert.That(pipeline.renderScale, Is.EqualTo(1f));
     }
     [TestCase("URP Low", 0)]
+    [TestCase("Balanced", 999)]
     [TestCase("PC", 999)]
     public void SavedQualityNameOverridesForeignIndex(string qualityName, int foreignIndex)
     {
