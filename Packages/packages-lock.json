@@ -343,6 +343,24 @@
       },
       "url": "https://upr.voltstro.dev"
     },
+    "dev.voltstro.unitywebbrowser.engine.cef.macos.arm64": {
+      "version": "2.2.8",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {
+        "dev.voltstro.unitywebbrowser.engine.cef": "2.2.8"
+      },
+      "url": "https://upr.voltstro.dev"
+    },
+    "dev.voltstro.unitywebbrowser.engine.cef.macos.x64": {
+      "version": "2.2.8",
+      "depth": 1,
+      "source": "registry",
+      "dependencies": {
+        "dev.voltstro.unitywebbrowser.engine.cef": "2.2.8"
+      },
+      "url": "https://upr.voltstro.dev"
+    },
     "dev.voltstro.unitywebbrowser.engine.cef.win.x64": {
       "version": "2.2.8",
       "depth": 1,
@@ -371,7 +389,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "org.visualpinball.engine.unity": "0.0.1-preview.212"
+        "org.visualpinball.engine.unity": "0.0.1-preview.255"
       }
     },
     "org.visualpinball.engine.dof": {
@@ -379,7 +397,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "org.visualpinball.engine.unity": "0.0.1-preview.212"
+        "org.visualpinball.engine.unity": "0.0.1-preview.266"
       }
     },
     "org.visualpinball.engine.missionpinball": {
@@ -420,7 +438,7 @@
       "depth": 0,
       "source": "local",
       "dependencies": {
-        "org.visualpinball.engine.unity": "0.0.1-preview.212",
+        "org.visualpinball.engine.unity": "0.0.1-preview.242",
         "com.unity.nuget.newtonsoft-json": "3.2.1"
       }
     },
@@ -449,7 +467,7 @@
       "source": "local",
       "dependencies": {
         "com.unity.render-pipelines.universal": "17.5.0",
-        "org.visualpinball.engine.unity": "0.0.1-preview.221"
+        "org.visualpinball.engine.unity": "0.0.1-preview.273"
       }
     },
     "org.visualpinball.engine.unity.visualscripting": {
@@ -470,7 +488,9 @@
         "com.unity.nuget.newtonsoft-json": "3.2.1",
         "dev.voltstro.unitywebbrowser": "2.2.8",
         "dev.voltstro.unitywebbrowser.engine.cef": "2.2.8",
-        "dev.voltstro.unitywebbrowser.engine.cef.win.x64": "2.2.8"
+        "dev.voltstro.unitywebbrowser.engine.cef.win.x64": "2.2.8",
+        "dev.voltstro.unitywebbrowser.engine.cef.macos.arm64": "2.2.8",
+        "dev.voltstro.unitywebbrowser.engine.cef.macos.x64": "2.2.8"
       }
     },
     "com.unity.modules.accessibility": {
