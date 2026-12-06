@@ -70,3 +70,7 @@ Verify tables in the standalone player after building, particularly metal reflec
 Keep shared player behavior in `VisualPinball.Engine.Player`, core and general Unity behavior in `VisualPinball.Engine`, and URP integration in `VisualPinball.Unity.Urp`. Use this project for its scene, renderer configuration, and environment setup.
 
 The other player projects are `VisualPinball.Engine.Player.Hdrp` for HDRP rendering and `VisualPinball.Engine.Player.TrueTrace` for the experimental TrueTrace integration.
+
+## License
+
+This project is licensed under the [GNU General Public License, version 3 or any later version](LICENSE) (`GPL-3.0-or-later`).
