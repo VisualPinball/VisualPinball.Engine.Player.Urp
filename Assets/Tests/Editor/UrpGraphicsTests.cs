@@ -506,7 +506,7 @@ public class UrpGraphicsTests
 					continue;
 				}
 				foreach (var light in root.GetComponentsInChildren<Light>(true)) {
-					if (light.type == LightType.Directional && light.enabled) {
+					if (light.type == LightType.Directional && light.gameObject.activeInHierarchy && light.enabled && light.shadows == LightShadows.Soft) {
 						roomDirectional = light;
 						break;
 					}
@@ -629,7 +629,7 @@ public class UrpGraphicsTests
 		// Legal cascadeBorder = 0.75 on a 25 m room corner must tighten effectiveBorder so URP doesn't fade at 12.5 m.
 		var roomMin = new Vector3(-25f, -1f, -25f);
 		var roomMax = new Vector3(25f, 4f, 25f);
-		var roomFarthest = Vector3.Distance(cameraPos, new Vector3(25f, 4f, 25f));
+		var roomFarthest = Vector3.Distance(cameraPos, new Vector3(-25f, 4f, 25f));
 		var fit75Room = InvokeFit(cameraPos, 100f, localMin, localMax, true, roomMin, roomMax, true, 0.75f, 8f, false);
 		var roomFadeStart = Mathf.Min(fit75Room.Distance, 100f) * (1f - fit75Room.Border);
 		Assert.That(roomFadeStart, Is.GreaterThanOrEqualTo(Mathf.Min(roomFarthest + 0.24f, 50f) - 0.01f));
@@ -677,6 +677,8 @@ public class UrpGraphicsTests
 		spectatorCamera.farClipPlane = 8.5f;
 		var noShadowsAuxCamera = scope.CreateCamera("No-Shadows Aux Camera", new Vector3(0.25f, 5.0f, -40.0f));
 		noShadowsAuxCamera.GetComponent<UniversalAdditionalCameraData>().renderShadows = false;
+		var sceneViewCamera = scope.CreateCamera("Scene View Camera", new Vector3(0.25f, 10.0f, -15.0f));
+		sceneViewCamera.cameraType = CameraType.SceneView;
 
 		// Late-loaded playfield under a shared root alongside a sibling room branch.
 		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
@@ -696,12 +698,21 @@ public class UrpGraphicsTests
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
 		Assert.That(singleCamDistance, Is.LessThan(6f), "Late-loaded playfield must be discovered and tightly fitted");
 
-		// Distant auxiliary camera with renderShadows=false is ignored and leaves the pipeline fit unchanged.
-		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), noShadowsAuxCamera });
+		// Excluded cameras (Scene view or renderShadows=false) restore the tier's baseline rather than leaking
+		// the Game camera's tight fit, and the next eligible Game camera re-applies cleanly.
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), sceneViewCamera });
+		Assert.That(pipeline.shadowDistance, Is.EqualTo(8f).Within(0.001f));
+		Assert.That(pipeline.cascadeBorder, Is.EqualTo(authoredBorder).Within(0.0001f));
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
 		Assert.That(pipeline.shadowDistance, Is.EqualTo(singleCamDistance).Within(0.001f));
 
-		// Per-camera fit: short-far-clip spectator tightens border for itself, and DescribeEffective(mainCamera)
-		// still reports mainCamera's fit even when spectatorCamera rendered most recently.
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), noShadowsAuxCamera });
+		Assert.That(pipeline.shadowDistance, Is.EqualTo(8f).Within(0.001f));
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowDistance, Is.EqualTo(singleCamDistance).Within(0.001f));
+
+		// Per-camera fit: short-far-clip spectator tightens border for itself, and DescribeEffective reports
+		// each camera's camera-clamped effective distance without leaking across cameras.
 		var describeEffective = type.GetMethod("DescribeEffective", BindingFlags.Static | BindingFlags.NonPublic);
 		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), spectatorCamera });
 		var spectatorFarthest = ShadowTestScope.FarthestDistance(spectatorCamera.transform.position, playfield, backboxRenderer);
@@ -715,43 +726,66 @@ public class UrpGraphicsTests
 		Assert.That(pipeline.shadowDistance, Is.EqualTo(singleCamDistance).Within(0.001f));
 		Assert.That(pipeline.cascadeBorder, Is.EqualTo(authoredBorder).Within(0.0001f));
 
-		// Count-preserving in-place edit (remove placeholder collider + add MeshRenderer on an existing node
-		// under the shared root) is discovered cleanly on the periodic discovery refresh.
-		var placeholderCollider = emptyRoomNode.AddComponent<BoxCollider>();
+		// Adding a child room mesh under an existing sibling branch (Scene.rootCount unchanged) is discovered via O(roots) hierarchyCount.
+		var siblingRoomMesh = scope.CreateRoomMesh(new Vector3(0f, -1f, 0f), new Vector3(16f, 0.2f, 16f));
+		siblingRoomMesh.transform.SetParent(siblingRoomBranch.transform, true);
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
+		Assert.That(pipeline.shadowDistance, Is.GreaterThan(12f).And.LessThan(30f));
+		var initialRoomDist = pipeline.shadowDistance;
+
+		// Short-far-clip spectator inside an extended room uses camera-clamped effective range (8.5 m <= 12 m -> 1 cascade)
+		// and reports the clamped 8.5 m distance in DescribeEffective.
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), spectatorCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1), "Short far-clip spectator should stay 1 cascade when clamped <= 12 m");
+		var spectatorRoomDesc = (string)describeEffective.Invoke(null, new object[] { spectatorCamera });
+		Assert.That(spectatorRoomDesc, Does.Contain("1 cascade(s) to 8.5 m"));
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
+
+		// Moving or toggling the tracked room renderer updates bounds in place immediately.
+		siblingRoomMesh.transform.position = new Vector3(0f, -1f, 10f);
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowDistance, Is.GreaterThan(initialRoomDist + 5f));
+
+		var siblingRenderer = siblingRoomMesh.GetComponent<Renderer>();
+		siblingRenderer.enabled = false;
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
+		siblingRenderer.enabled = true;
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
+
+		// Destroying the child room returns to 1-cascade fit.
+		Object.DestroyImmediate(siblingRoomMesh);
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
+		Assert.That(pipeline.shadowDistance, Is.EqualTo(singleCamDistance).Within(0.01f));
+
+		// Adding a MeshRenderer in place on an existing node is picked up when room/studio lighting configures
+		// an existing light via UrpEnvironmentApplier.ConfigureLight -> UrpGraphicsApplier.LightConfigured
+		// (without adding any new scene root or GameObject).
+		var existingRoomLight = scope.CreateDirectionalLight(LightShadows.Soft);
 		var cubeMesh = backboxRenderer.GetComponent<MeshFilter>().sharedMesh;
 		var addedFilter = emptyRoomNode.AddComponent<MeshFilter>();
 		addedFilter.sharedMesh = cubeMesh;
 		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
 
-		Object.DestroyImmediate(placeholderCollider);
 		var addedRenderer = emptyRoomNode.AddComponent<MeshRenderer>();
-		var lastDiscoveryField = type.GetField("_lastShadowDiscoveryTime", BindingFlags.Static | BindingFlags.NonPublic);
-		lastDiscoveryField.SetValue(null, -100f);
+		new UrpEnvironmentApplier().ConfigureLight(existingRoomLight, new VpeEnvironmentLight {
+			Directional = true,
+			Color = Color.white,
+			Intensity = 100f,
+			Shadows = true,
+		});
 		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
-		Assert.That(pipeline.shadowDistance, Is.GreaterThan(12f).And.LessThan(30f));
-		var initialRoomDist = pipeline.shadowDistance;
-
-		// Moving or toggling the tracked room renderer updates bounds in place immediately (without waiting for periodic discovery).
-		emptyRoomNode.transform.position = new Vector3(0f, -1f, 10f);
-		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
-		Assert.That(pipeline.shadowDistance, Is.GreaterThan(initialRoomDist + 5f));
-
-		addedRenderer.enabled = false;
-		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
-		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
-		addedRenderer.enabled = true;
-		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
-		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
-
-		// Destroying the added renderer component is detected immediately via TrackedRoomRenderers and returns to 1-cascade fit.
 		Object.DestroyImmediate(addedRenderer);
 		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
-		Assert.That(pipeline.shadowDistance, Is.EqualTo(singleCamDistance).Within(0.01f));
 
-		// Adding a brand-new room root immediately updates bounds via rootCount without waiting for periodic discovery.
+		// Adding a brand-new room root immediately updates bounds without polling.
 		var newRoomRoot = scope.CreateRoomMesh(new Vector3(0f, 2f, 18f), new Vector3(16f, 4f, 0.5f));
 		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(2));
@@ -759,6 +793,29 @@ public class UrpGraphicsTests
 		Object.DestroyImmediate(newRoomRoot);
 		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(1));
+
+		// Fallback world-space table bounds (singular playfield scale) survive tracked room prop movement
+		// AND update when the table root itself moves.
+		var originalScale = playfield.transform.localScale;
+		var originalTablePos = tableGo.transform.position;
+		playfield.transform.localScale = Vector3.zero;
+		var movingProp = scope.CreateRoomMesh(new Vector3(0.25f, 0.2f, -1.5f), new Vector3(0.5f, 0.5f, 0.5f));
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		Assert.That(pipeline.shadowDistance * (1f - pipeline.cascadeBorder),
+			Is.GreaterThanOrEqualTo(Vector3.Distance(mainCamera.transform.position, backboxRenderer.bounds.max) + 0.2f));
+		movingProp.transform.position = new Vector3(0.25f, 0.2f, -1.7f);
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowDistance * (1f - pipeline.cascadeBorder),
+			Is.GreaterThanOrEqualTo(Vector3.Distance(mainCamera.transform.position, backboxRenderer.bounds.max) + 0.2f),
+			"Moving a room prop must not overwrite fallback table bounds");
+		tableGo.transform.position = originalTablePos + new Vector3(0f, 0f, 3f);
+		fitCallback.Invoke(null, new object[] { default(ScriptableRenderContext), mainCamera });
+		Assert.That(pipeline.shadowDistance * (1f - pipeline.cascadeBorder),
+			Is.GreaterThanOrEqualTo(Vector3.Distance(mainCamera.transform.position, backboxRenderer.bounds.max) + 0.2f),
+			"Moving the table root must update fallback world-space table bounds");
+		tableGo.transform.position = originalTablePos;
+		playfield.transform.localScale = originalScale;
+		Object.DestroyImmediate(movingProp);
 
 		// Large cascadeBorder tightened at runtime is cleanly restored by RestoreShadowState.
 		var restoreShadows = type.GetMethod("RestoreShadowState", BindingFlags.Static | BindingFlags.NonPublic);
@@ -782,6 +839,7 @@ public class UrpGraphicsTests
 		balanced.shadowCascadeCount = 4;
 		balanced.shadowDistance = 50f;
 		balanced.mainLightShadowmapResolution = 2048;
+		low.shadowDistance = 25f;
 
 		scope.CreateMainCamera(new Vector3(0.25f, 1.2f, -2.0f));
 		scope.CreateTableWithBackbox();
