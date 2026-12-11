@@ -89,6 +89,7 @@ public class UrpGraphicsTests
 		Assert.That(pipeline.mainLightShadowmapResolution, Is.EqualTo(1024));
 		Assert.That(pipeline.supportsAdditionalLightShadows, Is.False);
 		Assert.That(pipeline.supportsSoftShadows, Is.False);
+		Assert.That(pipeline.supportsCameraOpaqueTexture, Is.False);
 		var lowRenderer = pipeline.rendererDataList[0];
 		Assert.That(lowRenderer, Is.Not.Null);
 		foreach (var feature in lowRenderer.rendererFeatures) {
@@ -111,6 +112,8 @@ public class UrpGraphicsTests
 		Assert.That(pipeline.shadowCascadeCount, Is.EqualTo(pc.shadowCascadeCount));
 		Assert.That(pipeline.mainLightShadowmapResolution, Is.EqualTo(pc.mainLightShadowmapResolution));
 		Assert.That(pipeline.supportsAdditionalLightShadows, Is.True);
+		Assert.That(pipeline.supportsCameraOpaqueTexture, Is.True);
+		Assert.That(pipeline.opaqueDownsampling, Is.EqualTo(Downsampling._2xBilinear));
 		Assert.That(config.shadows, Is.EqualTo((int)VpeShadows.High));
 		Assert.That(config.ssao, Is.True);
 		Assert.That(config.ssr, Is.False);
@@ -127,6 +130,32 @@ public class UrpGraphicsTests
 		Assert.That(QualitySettings.names[config.qualityLevel], Is.EqualTo("PC"));
 		var pipeline = (UniversalRenderPipelineAsset)QualitySettings.GetRenderPipelineAssetAt(config.qualityLevel);
 		Assert.That(pipeline.renderScale, Is.EqualTo(1f));
+		Assert.That(pipeline.supportsCameraOpaqueTexture, Is.True);
+		Assert.That(pipeline.opaqueDownsampling, Is.EqualTo(Downsampling.None));
+	}
+
+	[Test]
+	public void OpaqueTextureSettingsMatchTierBudgets()
+	{
+		var low = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Low_RPAsset.asset");
+		var balanced = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Balanced_RPAsset.asset");
+		var pc = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+		var mobile = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Mobile_RPAsset.asset");
+
+		Assert.That(low, Is.Not.Null);
+		Assert.That(balanced, Is.Not.Null);
+		Assert.That(pc, Is.Not.Null);
+		Assert.That(mobile, Is.Not.Null);
+
+		// Low and Mobile skip CopyColor so InsertCover.hlsl uses its scene-color fallback.
+		Assert.That(low.supportsCameraOpaqueTexture, Is.False);
+		Assert.That(mobile.supportsCameraOpaqueTexture, Is.False);
+		// Balanced keeps refraction enabled at half-res (2x bilinear) to cut CopyColor bandwidth.
+		Assert.That(balanced.supportsCameraOpaqueTexture, Is.True);
+		Assert.That(balanced.opaqueDownsampling, Is.EqualTo(Downsampling._2xBilinear));
+		// PC keeps full-res opaque copy for crisp High/Ultra insert refraction.
+		Assert.That(pc.supportsCameraOpaqueTexture, Is.True);
+		Assert.That(pc.opaqueDownsampling, Is.EqualTo(Downsampling.None));
 	}
 
 	[TestCase("URP Low", 0)]
