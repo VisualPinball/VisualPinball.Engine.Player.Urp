@@ -304,7 +304,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 		private static int EnableSoloEnvLight(string name)
 		{
 			var enabled = 0;
-			foreach (var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include, FindObjectsSortMode.None)) {
+			foreach (var light in Object.FindObjectsByType<Light>(FindObjectsInactive.Include)) {
 				// Match by GameObject name or ancestor name (so a group like Tripod_Work_Light_ON
 				// solos both of its bulbs) — same semantics as the HDRP-side tool.
 				var t = light.transform;
@@ -381,7 +381,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			}
 			DynamicGI.UpdateEnvironment();
 
-			foreach (var volume in Object.FindObjectsByType<Volume>(FindObjectsSortMode.None)) {
+			foreach (var volume in Object.FindObjectsByType<Volume>()) {
 				if (!volume.isGlobal || !volume.profile) {
 					continue;
 				}
@@ -404,7 +404,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 				}
 			}
 			if (config.disableTableLights) {
-				foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) {
+				foreach (var light in Object.FindObjectsByType<Light>()) {
 					if (light.enabled && light.GetComponentInParent<TableComponent>()) {
 						light.enabled = false;
 						tableDisabled++;
@@ -430,7 +430,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 		private static int DisableNonTableLights()
 		{
 			var disabled = 0;
-			foreach (var light in Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) {
+			foreach (var light in Object.FindObjectsByType<Light>()) {
 				if (light.enabled && !light.GetComponentInParent<TableComponent>()) {
 					light.enabled = false;
 					disabled++;

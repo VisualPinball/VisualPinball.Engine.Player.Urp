@@ -6,8 +6,8 @@ The table browser, UI Toolkit screens, settings, input bindings, and table lifec
 
 ## Requirements
 
-- Unity **6000.5.0f1**, as recorded in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
-- URP **17.5.0**, resolved through [Packages/manifest.json](Packages/manifest.json).
+- Unity **6000.7.0f1**, as recorded in [ProjectVersion.txt](ProjectSettings/ProjectVersion.txt).
+- URP **17.7.0**, resolved through [Packages/manifest.json](Packages/manifest.json).
 - Git on `PATH` for Unity's Git package dependencies.
 - Windows for the current native keyboard and cabinet input path.
 - Packaged `.vpe` tables and the game logic dependencies required by those tables.
@@ -28,7 +28,7 @@ Keep this project and its dependencies as siblings under one parent directory. T
 | `VisualPinball.Unity.VisualScripting` | Visual Scripting game logic |
 | `VisualPinball.Unity.WebShow` | Web display integration |
 
-The screen space reflection renderer feature is embedded in [Packages/com.unity.universal-screenspacereflection](Packages/com.unity.universal-screenspacereflection). Unity resolves the remaining registry and Git dependencies from the manifest. If a local package cannot be found, check the sibling directory layout and the package path first. Follow the engine and game logic packages' build instructions when their managed assemblies or native plugins need to be rebuilt.
+Screen space reflections, GTAO ambient occlusion, and Surface Cache GI use URP 17.7's native renderer features. Unity resolves the remaining registry and Git dependencies from the manifest. If a local package cannot be found, check the sibling directory layout and the package path first. Follow the engine and game logic packages' build instructions when their managed assemblies or native plugins need to be rebuilt.
 
 ## Run a table
 
