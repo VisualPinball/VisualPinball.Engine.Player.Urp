@@ -194,6 +194,8 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 			go.transform.SetParent(root.transform, false);
 			go.transform.SetPositionAndRotation(position, Quaternion.Euler(euler));
 			var light = go.AddComponent<Light>();
+			var urpLight = go.AddComponent<UniversalAdditionalLightData>();
+			urpLight.softShadowQuality = SoftShadowQuality.UsePipelineSettings;
 			light.type = type;
 			var color = filter.linear;
 			if (kelvin > 0f) {
