@@ -443,4 +443,24 @@ public class UrpGraphicsTests
 #endif
 		}
 	}
+
+	[Test]
+	public void DeferredPipelinesDisableLightLayersForBeforeOpaqueSsr()
+	{
+		// Unity 6.7's RenderGraph NativePassCompiler allows kMaxMRTCount + 1 (9) attachments when
+		// merging Deferred GBuffer + RenderingLayers + before-opaque SSR, which trips C++
+		// BeginRenderPass's numAttachments <= kMaxSupportedRenderTargets (8) assert and crashes
+		// GfxDeviceWorker in the Editor. VPE does not use Light Layers.
+		string[] assetPaths = {
+			"Assets/Settings/PC_RPAsset.asset",
+			"Assets/Settings/Balanced_RPAsset.asset",
+			"Assets/Settings/Low_RPAsset.asset",
+			"Assets/Settings/Mobile_RPAsset.asset",
+		};
+		foreach (var path in assetPaths) {
+			var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
+			Assert.That(asset, Is.Not.Null, path);
+			Assert.That(asset.useRenderingLayers, Is.False, $"{path} must keep Light Layers disabled");
+		}
+	}
 }
