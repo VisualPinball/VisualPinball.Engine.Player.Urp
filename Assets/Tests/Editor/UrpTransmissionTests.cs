@@ -1,0 +1,101 @@
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using VisualPinball.Unity;
+using VisualPinball.Unity.Urp;
+using Object = UnityEngine.Object;
+
+public class UrpTransmissionTests
+{
+	[TestCase(VpeSurfaceTypes.AlphaTest, true, 1f)]
+	[TestCase(VpeSurfaceTypes.Opaque, true, 1f)]
+	[TestCase(VpeSurfaceTypes.Opaque, true, 0f)]
+	[TestCase(VpeSurfaceTypes.Opaque, false, 1f)]
+	[TestCase(VpeSurfaceTypes.AlphaTest, true, 1f, "Low")]
+	[TestCase(VpeSurfaceTypes.AlphaTest, true, 1f, "Mobile")]
+	public void LampBehindPanelLightsOnlyTransmissiveMaterials(string surface, bool transmission, float mask, string tier = "PC")
+	{
+		if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) {
+			Assert.Ignore("Requires a graphics device.");
+		}
+
+		var profile = new VpeMaterialProfile {
+			Name = "Panel", Type = VpeMaterialTypes.Lit,
+			Lit = new VpeLitProfile {
+				SurfaceType = surface, HasTransmission = transmission,
+				Hdrp = new VpeHdrpLitHints { MaterialId = transmission ? 5 : 1, TransmissionMask = mask },
+			},
+		};
+		var material = new UrpMaterialResolver().CreateMaterial(profile, null, null);
+		var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+		var camera = new GameObject("Panel camera").AddComponent<Camera>();
+		var lamp = new GameObject("Lamp").AddComponent<Light>();
+		var target = new RenderTexture(32, 32, 24, RenderTextureFormat.ARGBHalf);
+		var pixel = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
+		var previous = RenderTexture.active;
+		var previousPipeline = QualitySettings.renderPipeline;
+		try {
+			QualitySettings.renderPipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>($"Assets/Settings/{tier}_RPAsset.asset");
+			Assert.That(QualitySettings.renderPipeline, Is.Not.Null);
+			panel.GetComponent<Renderer>().sharedMaterial = material;
+			camera.transform.position = Vector3.back;
+			camera.targetTexture = target;
+			camera.clearFlags = CameraClearFlags.SolidColor;
+			camera.backgroundColor = Color.black;
+			lamp.type = LightType.Point;
+			lamp.range = 1f;
+			lamp.intensity = 0.25f;
+			lamp.transform.position = Vector3.forward * 0.25f;
+
+			float Brightness()
+			{
+				camera.Render();
+				RenderTexture.active = target;
+				pixel.ReadPixels(new Rect(16, 16, 1, 1), 0, 0);
+				return pixel.GetPixel(0, 0).grayscale;
+			}
+
+			lamp.enabled = false;
+			var dark = Brightness();
+			lamp.enabled = true;
+			var backlit = Brightness();
+			lamp.transform.position = Vector3.back * 0.25f;
+			var front = Brightness();
+			Assert.That(front - dark, Is.GreaterThan(0.1f), "Front lighting");
+			if (transmission && mask > 0f) {
+				Assert.That(backlit - dark, Is.GreaterThan(0.1f), "Back lighting");
+
+				// Nine dim lamps should transmit the same light as one at full power, even
+				// when the forward renderer's per-object list drops some of them.
+				lamp.transform.position = Vector3.forward * 0.25f;
+				lamp.intensity /= 9f;
+				for (var i = 1; i < 9; i++) {
+					Object.Instantiate(lamp, panel.transform, true);
+				}
+				Assert.That(Brightness(), Is.EqualTo(backlit).Within(0.01f), "All overlapping lamps");
+
+				// Mobile uses forward rendering and intentionally limits direct lights.
+				if (tier != "Mobile") {
+					foreach (var light in panel.GetComponentsInChildren<Light>()) {
+						light.transform.position = Vector3.back * 0.25f;
+					}
+					lamp.transform.position = Vector3.back * 0.25f;
+					Assert.That(Brightness(), Is.EqualTo(front).Within(0.02f), "Deferred front lighting");
+				}
+			} else {
+				Assert.That(backlit, Is.EqualTo(dark).Within(0.01f));
+			}
+		} finally {
+			RenderTexture.active = previous;
+			camera.targetTexture = null;
+			Object.DestroyImmediate(pixel);
+			Object.DestroyImmediate(target);
+			Object.DestroyImmediate(lamp.gameObject);
+			Object.DestroyImmediate(camera.gameObject);
+			Object.DestroyImmediate(panel);
+			Object.DestroyImmediate(material);
+			QualitySettings.renderPipeline = previousPipeline;
+		}
+	}
+}
