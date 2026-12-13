@@ -79,6 +79,25 @@ public class UrpTransmissionTests
 			if (transmission && mask > 0f) {
 				Assert.That(backlit - dark, Is.GreaterThan(0.1f), "Back lighting");
 
+				if (tier == "Mobile") {
+					// Keep the lamp visible on a second layer while excluding the sampled panel.
+					var other = Object.Instantiate(panel, panel.transform, false);
+					other.transform.localPosition = Vector3.right * 0.6f;
+					other.layer = 1;
+					lamp.transform.position = Vector3.forward * 0.25f;
+					lamp.cullingMask = 1 << other.layer;
+					Assert.That(Brightness(), Is.EqualTo(dark).Within(0.01f), "Excluded Forward layer");
+					lamp.cullingMask = 1 << panel.layer;
+					Assert.That(Brightness(), Is.EqualTo(backlit).Within(0.01f), "Included Forward layer");
+					lamp.cullingMask = ~0;
+				} else {
+					// An unbaked mask with a white metallic channel must leave plastic dielectric.
+					material.SetTexture("_MetallicGlossMap", Texture2D.whiteTexture);
+					material.EnableKeyword("_METALLICSPECGLOSSMAP");
+					Assert.That(Brightness(), Is.EqualTo(front).Within(0.02f), "Unbaked mask");
+					material.DisableKeyword("_METALLICSPECGLOSSMAP");
+				}
+
 				// Nine dim lamps should transmit the same light as one at full power, even
 				// when the forward renderer's per-object list drops some of them.
 				lamp.transform.position = Vector3.forward * 0.25f;
