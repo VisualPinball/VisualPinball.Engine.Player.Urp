@@ -108,7 +108,14 @@ public class UrpTransmissionTests
 				Assert.That(Brightness(), Is.EqualTo(backlit).Within(0.01f), "All overlapping lamps");
 
 				// Mobile uses forward rendering and intentionally limits direct lights.
-				if (tier != "Mobile") {
+				if (tier == "Mobile") {
+					var allowed = 1 << panel.layer;
+					lamp.cullingMask = allowed;
+					foreach (var light in panel.GetComponentsInChildren<Light>()) {
+						light.cullingMask = allowed;
+					}
+					Assert.That(Brightness(), Is.EqualTo(backlit).Within(0.01f), "All nine layer-matched lamps");
+				} else {
 					foreach (var light in panel.GetComponentsInChildren<Light>()) {
 						light.transform.position = Vector3.back * 0.25f;
 					}
