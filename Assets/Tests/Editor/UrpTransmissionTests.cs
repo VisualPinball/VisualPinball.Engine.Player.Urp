@@ -1,7 +1,9 @@
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using VisualPinball.Unity;
 using VisualPinball.Unity.Urp;
 using Object = UnityEngine.Object;
@@ -27,17 +29,28 @@ public class UrpTransmissionTests
 				Hdrp = new VpeHdrpLitHints { MaterialId = transmission ? 5 : 1, TransmissionMask = mask },
 			},
 		};
-		var material = new UrpMaterialResolver().CreateMaterial(profile, null, null);
-		var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
-		var camera = new GameObject("Panel camera").AddComponent<Camera>();
-		var lamp = new GameObject("Lamp").AddComponent<Light>();
-		var target = new RenderTexture(32, 32, 24, RenderTextureFormat.ARGBHalf);
-		var pixel = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
 		var previous = RenderTexture.active;
 		var previousPipeline = QualitySettings.renderPipeline;
+		Material material = null;
+		RenderTexture target = null;
+		Texture2D pixel = null;
+		var scene = EditorSceneManager.NewPreviewScene();
 		try {
-			QualitySettings.renderPipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>($"Assets/Settings/{tier}_RPAsset.asset");
-			Assert.That(QualitySettings.renderPipeline, Is.Not.Null);
+			var pipeline = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>($"Assets/Settings/{tier}_RPAsset.asset");
+			Assert.That(pipeline, Is.Not.Null);
+			QualitySettings.renderPipeline = pipeline;
+
+			// Isolate geometry and lights while keeping the game camera's normal rendering path.
+			var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+			SceneManager.MoveGameObjectToScene(panel, scene);
+			var camera = new GameObject("Panel camera").AddComponent<Camera>();
+			SceneManager.MoveGameObjectToScene(camera.gameObject, scene);
+			camera.scene = scene;
+			var lamp = new GameObject("Lamp").AddComponent<Light>();
+			SceneManager.MoveGameObjectToScene(lamp.gameObject, scene);
+			material = new UrpMaterialResolver().CreateMaterial(profile, null, null);
+			target = new RenderTexture(32, 32, 24, RenderTextureFormat.ARGBHalf);
+			pixel = new Texture2D(1, 1, TextureFormat.RGBAFloat, false, true);
 			panel.GetComponent<Renderer>().sharedMaterial = material;
 			camera.transform.position = Vector3.back;
 			camera.targetTexture = target;
@@ -88,12 +101,9 @@ public class UrpTransmissionTests
 			}
 		} finally {
 			RenderTexture.active = previous;
-			camera.targetTexture = null;
+			EditorSceneManager.ClosePreviewScene(scene);
 			Object.DestroyImmediate(pixel);
 			Object.DestroyImmediate(target);
-			Object.DestroyImmediate(lamp.gameObject);
-			Object.DestroyImmediate(camera.gameObject);
-			Object.DestroyImmediate(panel);
 			Object.DestroyImmediate(material);
 			QualitySettings.renderPipeline = previousPipeline;
 		}
