@@ -17,7 +17,7 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 	/// session never loads the OpenXR runtime; the editor-only Mock Runtime isn't in a build; the session-events feature
 	/// the VR presenter listens to is on; the only loader is OpenXRLoaderNoPreInit, left out of builds other than Windows x64; the VR quality level exists and isn't anyone's default.
 	/// </summary>
-	public sealed class VpeXrBuildGuard : IPreprocessBuildWithReport, IPostprocessBuildWithReport
+	public sealed class VpeXrBuildGuard : IPreprocessBuildWithReport
 	{
 		private const string MockRuntimeType = "UnityEngine.XR.OpenXR.Features.Mock.MockRuntime";
 		private const string SessionEventsType = "VisualPinball.Engine.Player.Xr.VpeSessionEventsFeature";
@@ -80,21 +80,37 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 					_strippedFrom = manager;
 					_stripped = loader;
 					// a build that fails never reaches the postprocess step
-					EditorApplication.delayCall += RestoreLoader;
+					EditorApplication.delayCall += RestoreWhenIdle;
 					Debug.Log($"VPE: no XR loader in this {report.summary.platform} build (OpenXR is Windows x64 only).");
 				}
 			}
 		}
 
-		public void OnPostprocessBuild(BuildReport report) => RestoreLoader();
-
-		private static void RestoreLoader()
+		private static void RestoreWhenIdle()
 		{
-			if (_strippedFrom != null && _stripped != null && !_strippedFrom.activeLoaders.Contains(_stripped)) {
-				_strippedFrom.TryAddLoader(_stripped);
+			if (BuildPipeline.isBuildingPlayer) {
+				EditorApplication.delayCall += RestoreWhenIdle;
+				return;
 			}
+			RestoreLoader();
+		}
+
+		internal static void RestoreLoader()
+		{
+			var manager = _strippedFrom;
+			var loader = _stripped;
 			_strippedFrom = null;
 			_stripped = null;
+			if (manager == null || loader == null) {
+				return;
+			}
+			if (!manager.activeLoaders.Contains(loader) && !manager.TryAddLoader(loader)) {
+				Debug.LogError($"VPE: couldn't put the XR loader {loader.name} back into {AssetDatabase.GetAssetPath(manager)}. Add OpenXRLoaderNoPreInit to the Standalone loaders again.");
+				return;
+			}
+			// written back to disk, in case anything saved the list while the loader was out
+			EditorUtility.SetDirty(manager);
+			AssetDatabase.SaveAssetIfDirty(manager);
 		}
 
 		// the per-platform default quality levels, from the project settings
@@ -113,5 +129,13 @@ namespace VisualPinball.Engine.Player.Urp.Editor
 		}
 
 		private static void Fail(string message) => throw new BuildFailedException("VPE: " + message);
+	}
+
+	/// <summary>Puts the loader <see cref="VpeXrBuildGuard"/> left out back after every other build step.</summary>
+	public sealed class VpeXrBuildGuardRestore : IPostprocessBuildWithReport
+	{
+		public int callbackOrder => int.MaxValue;
+
+		public void OnPostprocessBuild(BuildReport report) => VpeXrBuildGuard.RestoreLoader();
 	}
 }
