@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using VisualPinball.Engine.Player;
+using VisualPinball.Unity.Urp;
 
 // Drives the scene's environment from an HDRI cubemap at runtime, and lets you A/B test several.
 //
@@ -14,6 +16,9 @@ using VisualPinball.Engine.Player;
 // A/B testing: drop several HDRI cubemaps into 'Hdris', then change 'Index' in the Inspector or press
 // the player's Next Environment Map key (bindable, default E) in play mode to switch. Note: switching
 // writes to the shared skybox material asset, so whichever HDRI you leave it on persists after you exit play.
+//
+// The maps are VR's environment rooms too (EnvironmentMaps.RegisterMaps), with the skybox material's exposure and
+// rotation, so a room shows a map as bright as the desktop does.
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(-1000)]
 public sealed class UrpEnvironmentSetup : MonoBehaviour
@@ -29,18 +34,64 @@ public sealed class UrpEnvironmentSetup : MonoBehaviour
 
 	private static readonly int TexId = Shader.PropertyToID("_Tex");
 	private static readonly int ExposureId = Shader.PropertyToID("_Exposure");
+	private static readonly int RotationId = Shader.PropertyToID("_Rotation");
 	private int _lastApplied = -1;
+	// the scene's skybox: a room swaps its own in while it's shown
+	private Material _sceneSky;
 
-	private void Awake() => Apply();
+	private void Awake()
+	{
+		_sceneSky = skyboxMaterial != null ? skyboxMaterial : RenderSettings.skybox;
+		Apply();
+	}
 
 	private void OnEnable()
 	{
 		if (hdris != null && hdris.Length > 1) {
 			EnvironmentMaps.Register(Next);
 		}
+		if (hdris != null && hdris.Length > 0) {
+			EnvironmentMaps.RegisterMaps(Maps, CurrentMap);
+		}
 	}
 
-	private void OnDisable() => EnvironmentMaps.Unregister(Next);
+	private void OnDisable()
+	{
+		EnvironmentMaps.Unregister(Next);
+		EnvironmentMaps.UnregisterMaps(Maps);
+	}
+
+	// The maps as the scene's skybox shows them. Its exposure is a gamma value of the linear factor a room's sky gets
+	// from its stops through URP's reference exposure (UrpRoomEnvironmentApplier), and its rotation turns the other way
+	// round than a room's sky. The desktop's environment intensity scales a copy of the material and isn't read here.
+	private IReadOnlyList<EnvironmentMap> Maps()
+	{
+		var exposure = _sceneSky != null && _sceneSky.HasProperty(ExposureId) ? _sceneSky.GetFloat(ExposureId) : 1f;
+		var exposureEv = Mathf.Log(Mathf.Max(Mathf.GammaToLinearSpace(exposure), 1e-6f) / UrpPhysicalUnits.ExposureScale, 2f);
+		var rotation = _sceneSky != null && _sceneSky.HasProperty(RotationId) ? Mathf.Repeat(-_sceneSky.GetFloat(RotationId), 360f) : 0f;
+		var maps = new List<EnvironmentMap>(hdris.Length);
+		foreach (var hdri in hdris) {
+			if (hdri != null) {
+				maps.Add(new EnvironmentMap(hdri.name, hdri, exposureEv, rotation));
+			}
+		}
+		return maps;
+	}
+
+	// where the shown map is among those Maps lists, -1 when it's none
+	private int CurrentMap()
+	{
+		if (hdris == null || index < 0 || index >= hdris.Length || hdris[index] == null) {
+			return -1;
+		}
+		var position = 0;
+		for (var i = 0; i < index; i++) {
+			if (hdris[i] != null) {
+				position++;
+			}
+		}
+		return position;
+	}
 
 	private void Update()
 	{
