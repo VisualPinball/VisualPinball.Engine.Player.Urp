@@ -28,7 +28,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0.003}
-  m_LocalScale: {x: 0.702, y: 0.68200004, z: 1}
+  m_LocalScale: {x: 0.697, y: 0.693, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 6057796429150287709}
@@ -114,14 +114,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2006025271231904115}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.5035, z: 1}
+  m_LocalRotation: {x: -0.026286, y: 0, z: 0, w: 0.999654}
+  m_LocalPosition: {x: 0, y: 1.5077, z: 1.0868}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 427405796507383729}
   m_Father: {fileID: 2747862563815368882}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -3.0125, y: 0, z: 0}
 --- !u!1 &3082341499435245641
 GameObject:
   m_ObjectHideFlags: 0
@@ -294,7 +294,8 @@ MonoBehaviour:
   playfieldScreen: {fileID: 4617984806935267718}
   playfieldScreenSize: {x: 0.51190406, y: 1.117844}
   backglassScreen: {fileID: 6057796429150287709}
-  backglassScreenSize: {x: 0.69, y: 0.67}
+  backglassScreenSize: {x: 0.697, y: 0.693}
+  transliteHeight: 0.4911
   lockbarHeight: 0.908
   grabBounds:
   - m_Center: {x: 0.00011661649, y: 0.75, z: 0.5945233}
