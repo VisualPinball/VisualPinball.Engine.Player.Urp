@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
@@ -894,6 +895,27 @@ public class UrpGraphicsTests
 		Assert.That(headset.min.y, Is.EqualTo(floor.bounds.min.y).Within(0.01f));
 		Assert.That(Extended(true), Is.False, "one cascade");
 
+		// a low light throws them far, to where it shines
+		var sun = scope.CreateDirectionalLight(LightShadows.Soft);
+		sun.transform.rotation = Quaternion.LookRotation(new Vector3(2f, -0.9f, 0f));
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		var low = World(true);
+		var tip = backbox.bounds.max.x + (backbox.bounds.max.y - floor.bounds.max.y) * 2f / 0.9f;
+		Assert.That(tip, Is.GreaterThan(headset.max.x + 1f));
+		Assert.That(low.max.x, Is.GreaterThanOrEqualTo(tip).And.LessThan(tip + 0.5f));
+		Assert.That(low.min, Is.EqualTo(headset.min));
+		Assert.That(Extended(true), Is.False, "still one cascade");
+		sun.transform.rotation = Quaternion.LookRotation(new Vector3(1f, -0.001f, 1f));
+		Assert.That(World(true).max.x, Is.EqualTo(backbox.bounds.max.x + 6f / Mathf.Sqrt(2f)).Within(0.1f), "a level one doesn't reach for the horizon");
+		var brighter = scope.CreateDirectionalLight(LightShadows.Soft);
+		brighter.transform.rotation = Quaternion.LookRotation(Vector3.down);
+		brighter.intensity = sun.intensity * 2f;
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		Assert.That(World(true), Is.EqualTo(headset), "only the main light throws shadows");
+		brighter.enabled = false;
+		sun.enabled = false;
+		Assert.That(World(true), Is.EqualTo(headset));
+
 		// furniture throws shadows where it stands
 		scope.CreateRoomMesh(new Vector3(7f, 0f, 0f), Vector3.one);
 		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
@@ -912,6 +934,30 @@ public class UrpGraphicsTests
 			Assert.That(Fitted(Vector3.one + Vector3.up * 0.3f), Is.EqualTo(Vector3.one + Vector3.up * 0.3f));
 		} finally {
 			fitted.SetValue(null, before);
+		}
+	}
+
+	[Test]
+	public void TheHeadsetsVolumeGoesWithThePlaySession()
+	{
+		const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+		var type = typeof(UrpGraphicsApplier);
+		var vr = type.GetField("_vr", flags);
+		var before = vr.GetValue(null);
+		Volume[] Volumes() => Resources.FindObjectsOfTypeAll<Volume>().Where(v => v.name == "VPE VR Volume").ToArray();
+		var left = Volumes();
+		using var scope = new ShadowTestScope();
+		try {
+			vr.SetValue(null, true);
+			type.GetMethod("ApplyVrVolume", flags).Invoke(null, new object[] { scope.CreateMainCamera(Vector3.zero) });
+			var volume = Volumes().Except(left).Single();
+			var profile = volume.sharedProfile;
+			var components = profile.components.ToArray();
+			type.GetMethod("RestoreAssets", flags).Invoke(null, null);
+			Assert.That(volume == null && profile == null && components.Length > 0 && components.All(c => c == null), Is.True);
+		} finally {
+			vr.SetValue(null, before);
+			type.GetMethod("DestroyVrVolume", flags).Invoke(null, new object[] { true });
 		}
 	}
 
