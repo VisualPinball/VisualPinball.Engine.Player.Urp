@@ -123,6 +123,9 @@ public class UrpRoomEnvironmentTests
 	[Test]
 	public void ALightmapsMipsAreScaledAsTheyAre()
 	{
+		if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !SystemInfo.supportsAsyncGPUReadback) {
+			Assert.Ignore("Needs a graphics device that can be read back.");
+		}
 		// mips no filter would make of each other
 		var lightmap = Own(new Texture2D(8, 4, TextureFormat.RGBAHalf, true, true));
 		var values = new[] { 100f, 700f, 50f, 300f };
