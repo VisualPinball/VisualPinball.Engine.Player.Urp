@@ -103,6 +103,45 @@ public class UrpRoomEnvironmentTests
 	}
 
 	[Test]
+	public void AFadingSkysLightIsItsCubemaps()
+	{
+		var cubemap = Own(new Cubemap(4, TextureFormat.RGBAHalf, false));
+		for (var face = 0; face < 6; face++) {
+			cubemap.SetPixels(System.Linq.Enumerable.Repeat(new Color(1f, 0.5f, 0.25f), 16).ToArray(), (CubemapFace)face);
+		}
+		cubemap.Apply();
+		if (!new VpeCubemapAmbient().TryCompute(cubemap, 0f, 1f, out var full)) {
+			Assert.Ignore("needs a GPU that renders and reads back half-float cubemaps");
+		}
+		RenderSettings.skybox = Own(new Material(Shader.Find("Skybox/Cubemap")));
+		var frame = new VpeRoomEnvironmentFrame { Sky = new VpeRoomSky { Cubemap = cubemap } };
+		var applier = new UrpRoomEnvironmentApplier();
+		try {
+			applier.Apply(frame);
+			// the room before's, as long as what Unity computes for this one isn't there
+			var before = new SphericalHarmonicsL2();
+			before.AddAmbientLight(Color.blue);
+			RenderSettings.ambientProbe = before;
+			frame.Fading = true;
+			for (var i = 1; i <= 4; i++) {
+				frame.Sky.ExposureEv = -0.5f * i;
+				applier.Apply(frame);
+			}
+			Assert.That(RenderSettings.ambientMode, Is.EqualTo(AmbientMode.Skybox));
+			var scale = UrpRoomEnvironmentScale(-2f) * Mathf.GammaToLinearSpace(RenderSettings.ambientIntensity);
+			for (var channel = 0; channel < 3; channel++) {
+				Assert.That(RenderSettings.ambientProbe[channel, 0], Is.EqualTo(full[channel, 0] * scale).Within(1e-5f));
+			}
+			Assert.That(RenderSettings.reflectionIntensity, Is.EqualTo(UrpRoomEnvironmentScale(-2f)).Within(1e-5f));
+		} finally {
+			applier.Restore();
+		}
+	}
+
+	private static float UrpRoomEnvironmentScale(float ev) => (float)typeof(UrpRoomEnvironmentApplier)
+		.GetMethod("SkyScale", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { ev });
+
+	[Test]
 	public void ARoomsSkyHasNothingOfTheScenesTint()
 	{
 		var template = Resources.Load<Material>("Materials/VpeUrpRoomSkyTemplate");
