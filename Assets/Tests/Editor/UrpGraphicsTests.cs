@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor;
@@ -856,6 +857,128 @@ public class UrpGraphicsTests
 		restoreShadows.Invoke(null, null);
 		Assert.That(pipeline.cascadeBorder, Is.EqualTo(0.75f).Within(0.001f));
 		Assert.That(largeRoom, Is.Not.Null);
+	}
+
+	[Test]
+	public void AHeadsetsShadowsReachAsFarAsTheyFall()
+	{
+		const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+		var type = typeof(UrpGraphicsApplier);
+		var identity = Matrix4x4.identity;
+		Bounds World(bool stereo)
+		{
+			var args = new object[] { stereo, identity, null, null };
+			Assert.That(type.GetMethod("TryGetCombinedWorldBounds", flags).Invoke(null, args), Is.True);
+			var bounds = new Bounds();
+			bounds.SetMinMax((Vector3)args[2], (Vector3)args[3]);
+			return bounds;
+		}
+		bool Extended(bool stereo) => (bool)type.GetMethod("ComputeHasExtendedRoom", flags).Invoke(null, new object[] { stereo, identity });
+
+		using var scope = new ShadowTestScope();
+		var (pipeline, _) = scope.InstantiatePipeline("Assets/Settings/VR_RPAsset.asset");
+		QualitySettings.renderPipeline = pipeline;
+		scope.CreateMainCamera(new Vector3(0.25f, 1.2f, -2.0f));
+		var (_, _, backbox) = scope.CreateTableWithBackbox();
+		// a room's floor, which nothing is under
+		var floor = scope.CreateRoomMesh(new Vector3(0f, -1f, 0f), new Vector3(18f, 0.02f, 18f)).GetComponent<Renderer>();
+		floor.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		var applier = new UrpGraphicsApplier();
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+
+		Assert.That(World(false).size.x, Is.EqualTo(18f).Within(0.01f), "on the monitor all of the floor, as before");
+		Assert.That(Extended(false), Is.True);
+		var headset = World(true);
+		Assert.That(headset.size.x, Is.LessThan(6f));
+		Assert.That(headset.min.x, Is.LessThan(backbox.bounds.min.x - 1.9f), "the floor next to the table has its shadow");
+		Assert.That(headset.max.z, Is.GreaterThan(backbox.bounds.max.z + 1.9f));
+		Assert.That(headset.min.y, Is.EqualTo(floor.bounds.min.y).Within(0.01f));
+		Assert.That(Extended(true), Is.False, "one cascade");
+
+		// a low light throws them far, to where it shines
+		var sun = scope.CreateDirectionalLight(LightShadows.Soft);
+		sun.transform.rotation = Quaternion.LookRotation(new Vector3(2f, -0.9f, 0f));
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		var low = World(true);
+		var tip = backbox.bounds.max.x + (backbox.bounds.max.y - floor.bounds.max.y) * 2f / 0.9f;
+		Assert.That(tip, Is.GreaterThan(headset.max.x + 1f));
+		Assert.That(low.max.x, Is.GreaterThanOrEqualTo(tip).And.LessThan(tip + 0.5f));
+		Assert.That(low.min, Is.EqualTo(headset.min));
+		Assert.That(Extended(true), Is.False, "still one cascade");
+		sun.transform.rotation = Quaternion.LookRotation(new Vector3(1f, -0.001f, 1f));
+		Assert.That(World(true).max.x, Is.EqualTo(backbox.bounds.max.x + 6f / Mathf.Sqrt(2f)).Within(0.1f), "a level one doesn't reach for the horizon");
+		var brighter = scope.CreateDirectionalLight(LightShadows.Soft);
+		brighter.transform.rotation = Quaternion.LookRotation(Vector3.down);
+		brighter.intensity = sun.intensity * 2f;
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		Assert.That(World(true), Is.EqualTo(headset), "only the main light throws shadows");
+		brighter.enabled = false;
+		sun.enabled = false;
+		Assert.That(World(true), Is.EqualTo(headset));
+
+		// furniture throws shadows where it stands
+		scope.CreateRoomMesh(new Vector3(7f, 0f, 0f), Vector3.one);
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		Assert.That(World(true).max.x, Is.EqualTo(9f).Within(0.01f), "up to the floor's end");
+		Assert.That(Extended(true), Is.True);
+
+		// a head that is never still doesn't have them fitted anew
+		var fitted = type.GetField("_fittedHeadPosition", flags);
+		var before = fitted.GetValue(null);
+		Vector3 Fitted(Vector3 head) => (Vector3)type.GetMethod("FittedHeadPosition", flags).Invoke(null, new object[] { head });
+		try {
+			fitted.SetValue(null, Vector3.positiveInfinity);
+			Assert.That(Fitted(Vector3.one), Is.EqualTo(Vector3.one));
+			fitted.SetValue(null, Vector3.one);
+			Assert.That(Fitted(Vector3.one + Vector3.up * 0.2f), Is.EqualTo(Vector3.one));
+			Assert.That(Fitted(Vector3.one + Vector3.up * 0.3f), Is.EqualTo(Vector3.one + Vector3.up * 0.3f));
+		} finally {
+			fitted.SetValue(null, before);
+		}
+	}
+
+	[Test]
+	public void TheHeadsetsVolumeGoesWithThePlaySession()
+	{
+		const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+		var type = typeof(UrpGraphicsApplier);
+		var vr = type.GetField("_vr", flags);
+		var before = vr.GetValue(null);
+		Volume[] Volumes() => Resources.FindObjectsOfTypeAll<Volume>().Where(v => v.name == "VPE VR Volume").ToArray();
+		var left = Volumes();
+		using var scope = new ShadowTestScope();
+		try {
+			vr.SetValue(null, true);
+			type.GetMethod("ApplyVrVolume", flags).Invoke(null, new object[] { scope.CreateMainCamera(Vector3.zero) });
+			var volume = Volumes().Except(left).Single();
+			var profile = volume.sharedProfile;
+			var components = profile.components.ToArray();
+			type.GetMethod("RestoreAssets", flags).Invoke(null, null);
+			Assert.That(volume == null && profile == null && components.Length > 0 && components.All(c => c == null), Is.True);
+		} finally {
+			vr.SetValue(null, before);
+			type.GetMethod("DestroyVrVolume", flags).Invoke(null, new object[] { true });
+		}
+	}
+
+	[Test]
+	public void ANewRoomsLightsGetTheSettingsShadows()
+	{
+		using var scope = new ShadowTestScope();
+		var (pipeline, _) = scope.InstantiatePipeline("Assets/Settings/PC_RPAsset.asset");
+		QualitySettings.renderPipeline = pipeline;
+		var applier = new UrpGraphicsApplier();
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.Low });
+		var room = scope.CreateEmptyObject("Room");
+		var lamp = scope.CreateDirectionalLight(LightShadows.Soft);
+		lamp.type = LightType.Spot;
+		lamp.transform.SetParent(room.transform, false);
+		var placed = typeof(UrpGraphicsApplier).GetMethod("RoomPlaced", BindingFlags.Static | BindingFlags.NonPublic);
+
+		placed.Invoke(null, new object[] { room.transform });
+		Assert.That(lamp.shadows, Is.EqualTo(LightShadows.Hard));
+		applier.Apply(new VpeGraphicsSettings { Shadows = (int)VpeShadows.High });
+		Assert.That(lamp.shadows, Is.EqualTo(LightShadows.Soft), "as the room has it");
 	}
 
 	[Test]

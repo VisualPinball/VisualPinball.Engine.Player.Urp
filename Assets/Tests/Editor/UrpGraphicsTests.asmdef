@@ -7,7 +7,9 @@
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "VisualPinball.Engine.Unity.Urp.Editor",
-    "Unity.RenderPipelines.Core.Editor"
+    "Unity.RenderPipelines.Core.Editor",
+    "Unity.XR.Management",
+    "Unity.XR.OpenXR"
   ],
   "includePlatforms": [
     "Editor"
